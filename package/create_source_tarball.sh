@@ -38,16 +38,25 @@ checkout_project() {
                           "${output_name}"
 }
 
+checkout_local_tag() { # copy first! it operates on the copy
+    cd "${working_dir}/${output_name}"
+    git checkout -f "$version"
+    git submodule sync --recursive
+    git submodule deinit --force --all
+    git submodule update --init --recursive --force
+}
+
+copy_local_sources() {
+    echo "Copying current source below working directory ${working_dir}"
+    cp -R "$(get_absolute_path "$0")/../" "${working_dir}/${output_name}"
+}
+
 clean_sources() {
     cd "${working_dir}/${output_name}"
-    echo "Removing unneeded files and folders..."
-    rm -rfv .clang* \
-            .editor* \
-            .git* \
-            .travis* \
-            .github* \
-            .appveyor* \
-            travis* \
+    echo "Removing files ignored by git.."
+    git clean -ffdx
+    echo "Removing other unneeded files and folders..."
+    rm -rfv .git* \
             package
 }
 
@@ -75,7 +84,18 @@ cleanup_working_dir() {
 }
 
 print_help() {
-    echo "Usage: $0 -v <version tag> -s <signature email or key ID>"
+    echo "Usage: $0 -v <version tag> [-s <signature email or key ID>] [-l]
+
+    Options:
+    -v <version tag>            Full tag, e.g. 'Version-3.14.0' (required)
+    -s <signature email or key> GPG email or key ID for signing (optional)
+    -l                          Use the current source tree (optional)
+                                An alternative from pulling in the upstream repo
+                                if the local tree is clean and contains the required tag. 
+
+    If the environment variable \"BUILD_DIR\" is provided, the files will be moved to
+    \"\$BUILD_DIR/package\", else to the location of this script (the repository's
+    package folder)."
     exit 1
 }
 
@@ -95,12 +115,14 @@ output_version=""
 output_name=""
 signer=""
 signature=0
+use_local=0
+previous_branch=""
 
 # remove the working directory, no matter what
 trap cleanup_working_dir EXIT
 
 if [ ${#@} -gt 0 ]; then
-    while getopts 'hv:s:' flag; do
+    while getopts 'hlv:s:' flag; do
         case "${flag}" in
             h) print_help
                 ;;
@@ -109,6 +131,8 @@ if [ ${#@} -gt 0 ]; then
                 ;;
             v) version=$OPTARG
                 output_version="${version//Version-}"
+                ;;
+            l) use_local=1
                 ;;
             *)
                 echo "Error! Try '${0} -h'."
@@ -121,8 +145,13 @@ else
 fi
 
 output_name="${package_name}-${output_version}-Source"
-validate_project_tag
-checkout_project
+if [ $use_local -eq 1 ]; then
+    copy_local_sources
+    checkout_local_tag
+else
+    validate_project_tag
+    checkout_project
+fi
 clean_sources
 compress_sources
 move_sources
