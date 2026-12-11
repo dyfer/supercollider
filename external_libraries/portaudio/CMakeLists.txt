@@ -62,8 +62,17 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 
 add_subdirectory(portaudio_submodule)
 
-if(WIN32 AND NOT PA_USE_ASIO)
-    message(STATUS "Building PortAudio WITHOUT support for ASIO")
+if(WIN32)
+    if(PA_USE_ASIO)
+        # fix for ASIO 2.3.5
+        if(ASIOSDK_ROOT_DIR)
+            target_include_directories(portaudio_static PRIVATE "${ASIOSDK_ROOT_DIR}")
+        else()
+            target_include_directories(portaudio_static PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/asiosdk")
+        endif()
+    else()
+        message(STATUS "Building PortAudio WITHOUT support for ASIO")
+    endif()
 endif()
 
 # when building PA ourselves, we create an ALIAS target
