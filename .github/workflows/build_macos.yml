@@ -96,12 +96,11 @@ jobs:
           echo "stamp=$(date '+%Y-%m-%d')" >> $GITHUB_OUTPUT
           echo "week=$(date '+%U')" >> $GITHUB_OUTPUT
 
-      - name: cache ccache
-        uses: actions/cache@v6
+      - name: setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
         with:
-          path: ~/Library/Caches/ccache
-          key: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.cmake-architectures }}${{ matrix.extra-cmake-flags }}-${{ steps.current-date.outputs.stamp }}
-          restore-keys: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.cmake-architectures }}${{ matrix.extra-cmake-flags }}-
+          install: ${{ runner.arch == 'X64' && 'binary' || 'yes' }} # binary install on Intel, homebrew install otherwise
+          key: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.cmake-architectures }}${{ matrix.extra-cmake-flags }}
 
       - name: cleanup homebrew downloads # always remove existing downloads first, as we bring back relevant downloads from cache
         run: rm -rf $(brew --cache)/downloads
@@ -121,12 +120,6 @@ jobs:
           path: ~/.cache/vcpkg/archives
           key: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.vcpkg-triplet }}-${{ steps.current-date.outputs.stamp }}
           restore-keys: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.vcpkg-triplet }}-
-
-      - name: setup ccache
-        run: |
-          brew install ccache --quiet
-          # add ccache to PATH
-          echo "`brew --prefix ccache`/libexec" >> $GITHUB_PATH
 
       - name: setup vcpkg # vcpkg is not automatically installed in newer macOS runner images
         if: matrix.vcpkg-packages && matrix.vcpkg-triplet
